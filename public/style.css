@@ -64,6 +64,17 @@ h2 {
 .upload-container {
     text-align: center;
     margin-bottom: 25px;
+    padding: 20px;
+    border: 2px dashed transparent; /* 初期状態は透明 */
+    border-radius: 8px;
+    transition: all 0.3s ease;
+}
+
+/* ドラッグオーバー時のスタイル */
+.upload-container.dragover {
+    border-color: #E0BBE4; /* 鮮やかな紫色の枠線 */
+    background-color: rgba(224, 187, 228, 0.1); /* 薄い紫色の背景 */
+    box-shadow: 0 0 20px rgba(224, 187, 228, 0.5);
 }
 
 /* ファイル選択ボタンのカスタムスタイル */
@@ -209,4 +220,40 @@ h2 {
 #copyButton:hover {
     background-color: #218838;
     transform: scale(1.05);
+}
+
+/* --- トースト通知スタイル --- */
+.toast {
+    position: fixed;
+    bottom: 30px;
+    right: 30px;
+    padding: 16px 24px;
+    border-radius: 8px;
+    color: #FFF;
+    font-size: 1em;
+    font-weight: bold;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+    /* 初期状態は非表示（透明＋下にずらす） */
+    opacity: 0;
+    transform: translateY(20px);
+    /* アニメーションの設定 */
+    transition: opacity 0.3s ease, transform 0.3s ease;
+    pointer-events: none; /* クリック不可 */
+    z-index: 9999;
+}
+
+/* トースト通知の表示状態 */
+.toast.show {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+/* 成功時（緑） */
+.toast.success {
+    background-color: #28a745;
+}
+
+/* 失敗時（赤） */
+.toast.error {
+    background-color: #dc3545;
 }

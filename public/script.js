@@ -5,6 +5,8 @@ const analyzeButton = document.getElementById('analyzeButton');
 const resultText = document.getElementById('resultText');
 const loader = document.getElementById('loader');
 const resultContainer = document.getElementById('resultContainer');
+const toast = document.getElementById('toast');
+const uploadContainer = document.querySelector('.upload-container');
 
 // (元のコードからコピーボタン作成部分を流用)
 const copyButton = document.createElement('button'); 
@@ -14,16 +16,121 @@ resultContainer.parentNode.insertBefore(copyButton, resultContainer.nextSibling)
 
 let imageDataUrl = null;
 
-// 画像がアップロードされたときの処理 (変更なし)
+// ★★★ トースト通知を表示する関数 ★★★
+/**
+ * トースト通知を画面右下に表示する
+ * @param {string} message - 表示するメッセージ
+ * @param {string} type - 通知のタイプ ('success' or 'error')
+ */
+function showToast(message, type = 'success') {
+    // メッセージを設定
+    toast.textContent = message;
+
+    // 既存のクラスをクリア
+    toast.className = 'toast';
+
+    // タイプに応じたクラスを追加（成功=緑、失敗=赤）
+    toast.classList.add(type);
+
+    // 表示状態にする（フェードイン）
+    toast.classList.add('show');
+
+    // 3秒後に自動的に非表示にする（フェードアウト）
+    setTimeout(() => {
+        toast.classList.remove('show');
+    }, 3000);
+}
+
+// ★★★ 共通の画像処理関数 ★★★
+/**
+ * 画像ファイルをBase64化してプレビュー表示する（共通処理）
+ * @param {File} file - 画像ファイル
+ */
+function handleImageFile(file) {
+    // 画像ファイルかどうかをチェック
+    if (!file.type.startsWith('image/')) {
+        showToast('画像ファイルを選択してください', 'error');
+        return;
+    }
+
+    // ファイルサイズの上限チェック（10MB）
+    const MAX_SIZE = 10 * 1024 * 1024; // 10MB
+    if (file.size > MAX_SIZE) {
+        showToast('ファイルサイズは10MB以下にしてください', 'error');
+        return;
+    }
+
+    // FileReaderで画像をBase64形式に変換
+    const reader = new FileReader();
+    reader.onload = e => {
+        imagePreview.src = e.target.result;
+        imageDataUrl = e.target.result; // グローバル変数に保存
+        showToast('画像を読み込みました', 'success');
+    };
+    reader.onerror = () => {
+        showToast('画像の読み込みに失敗しました', 'error');
+    };
+    reader.readAsDataURL(file);
+}
+
+// ★ 既存のファイル選択イベントを共通関数に置き換え ★
 imageUploader.addEventListener('change', event => {
     const file = event.target.files[0];
     if (file) {
-        const reader = new FileReader();
-        reader.onload = e => {
-            imagePreview.src = e.target.result;
-            imageDataUrl = e.target.result; // (形式: "data:image/png;base64,...")
+        handleImageFile(file); // 共通関数を使用
+    }
+});
+
+// ★★★ ドラッグ&ドロップ機能 ★★★
+// ドラッグ中の見た目を変更（dragenter / dragover）
+uploadContainer.addEventListener('dragenter', (e) => {
+    e.preventDefault();
+    uploadContainer.classList.add('dragover');
+});
+
+uploadContainer.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    uploadContainer.classList.add('dragover');
+});
+
+// ドラッグが外れたとき、見た目を元に戻す
+uploadContainer.addEventListener('dragleave', (e) => {
+    // 子要素から親要素へのdragleaveイベントを無視
+    if (e.target === uploadContainer) {
+        uploadContainer.classList.remove('dragover');
+    }
+});
+
+// ドロップされたとき
+uploadContainer.addEventListener('drop', (e) => {
+    e.preventDefault();
+    uploadContainer.classList.remove('dragover');
+
+    // DataTransferから画像ファイルを取得
+    const files = e.dataTransfer.files;
+    if (files.length > 0) {
+        const file = files[0]; // 先頭の1枚のみ使用
+        handleImageFile(file); // 共通関数を使用
+    }
+});
+
+// ★★★ クリップボード貼り付け機能 ★★★
+window.addEventListener('paste', (e) => {
+    // クリップボードからファイルまたはアイテムを取得
+    const items = e.clipboardData.items;
+
+    // clipboardData.items から画像を探す
+    for (let i = 0; i < items.length; i++) {
+        const item = items[i];
+
+        // 画像タイプのみ処理
+        if (item.type.startsWith('image/')) {
+            const file = item.getAsFile();
+            if (file) {
+                handleImageFile(file); // 共通関数を使用
+                break; // 最初の画像のみ処理
+            }
         }
-        reader.readAsDataURL(file);
     }
 });
 
@@ -167,29 +274,34 @@ analyzeButton.addEventListener('click', async () => {
 });
 
 
-// ★★★ ここからが「コピー」ボタンの機能 (変更なし) ★★★
-copyButton.addEventListener('click', (event) => { 
+// ★★★ ここからが「コピー」ボタンの機能 ★★★
+copyButton.addEventListener('click', (event) => {
     const summaryText = event.currentTarget.dataset.summary;
 
     if (!summaryText) {
-        alert('コピーするテキストがありません。');
+        // コピーするテキストがない場合（エラー通知）
+        showToast('コピーするテキストがありません', 'error');
         return;
     }
 
-    // ★ navigator.clipboard.writeText を使用
+    // navigator.clipboard.writeText を使用してクリップボードにコピー
     navigator.clipboard.writeText(summaryText)
         .then(() => {
-            // 成功した時
-            alert('鑑定結果のまとめをクリップボードにコピーしました！\nメモ帳などに貼り付けて保存してください。');
-            copyButton.textContent = 'コピーしました！';
+            // 成功した時：緑のトースト通知を表示
+            showToast('クリップボードにコピーしました！', 'success');
+
+            // ボタンのテキストを一時的に変更
+            copyButton.textContent = 'コピー済み ✔';
+
+            // 2秒後にボタンのテキストを元に戻す
             setTimeout(() => {
                 copyButton.textContent = 'まとめをクリップボードにコピー';
             }, 2000);
         })
         .catch(err => {
-            // 失敗した時
+            // 失敗した時：赤のトースト通知を表示
             console.error('クリップボードへのコピーに失敗しました:', err);
-            alert('コピーに失敗しました。ブラウザの権限を確認してください。');
+            showToast('コピーに失敗しました。権限を確認してください', 'error');
         });
 });
 // ★★★ 修正ここまで ★★★
